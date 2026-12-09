@@ -1,5 +1,6 @@
 using MiPulperia.Data;
 using MiPulperia.Data.Repositorios;
+using MiPulperia.Mvc.Servicios;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,7 +22,8 @@ builder.Services.AddSingleton(
     builder.Services.AddScoped<InventarioRepositorio>();
     builder.Services.AddScoped<IngresoRepositorio>();
     builder.Services.AddScoped<ReservaRepositorio>();
-
+    builder.Services.AddHostedService<
+        CancelacionReservasService>();
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 

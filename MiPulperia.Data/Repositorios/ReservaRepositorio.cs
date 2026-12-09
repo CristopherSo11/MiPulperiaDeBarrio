@@ -297,4 +297,21 @@ public class ReservaRepositorio
             "o ya fue procesada.");
     }
 }
+public async Task<int> CancelarVencidasAsync(
+    CancellationToken cancellationToken = default)
+{
+    await using var conexion =
+        _conexion.CrearConexion();
+    await conexion.OpenAsync(cancellationToken);
+    const string sql = """
+        UPDATE user_12.mp_reservas
+        SET estado = 'CANCELADO'
+        WHERE estado = 'RESERVADO'
+          AND fecha_vencimiento <= clock_timestamp();
+        """;
+    await using var comando =
+        new NpgsqlCommand(sql, conexion);
+    return await comando.ExecuteNonQueryAsync(
+        cancellationToken);
+}
 }
