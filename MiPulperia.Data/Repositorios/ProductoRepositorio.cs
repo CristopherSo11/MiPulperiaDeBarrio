@@ -1,5 +1,6 @@
 using MiPulperia.Model;
 using Npgsql;
+using MiPulperia.Data;
 
 namespace MiPulperia.Data.Repositorios;
 
@@ -226,4 +227,48 @@ public async Task<bool> EliminarAsync(int id)
 
     return await comando.ExecuteNonQueryAsync() > 0;
 }
+
+public async Task<(long Disponible, long Reservado)>
+    ObtenerExistenciasPorSucursalAsync(
+        int idProducto,
+        int idSucursal,
+        CancellationToken cancellationToken = default)
+{
+    await using var conexion = _conexion.CrearConexion();
+
+    await conexion.OpenAsync(cancellationToken);
+
+    const string sql = """
+        SELECT disponible,
+               total_reservado
+        FROM user_12.mp_vw_existencias
+        WHERE id_producto = @producto
+          AND id_sucursal = @sucursal;
+        """;
+
+    await using var comando =
+        new NpgsqlCommand(sql, conexion);
+
+    comando.CommandTimeout = 5;
+
+    comando.Parameters.AddWithValue(
+        "producto", idProducto);
+
+    comando.Parameters.AddWithValue(
+        "sucursal", idSucursal);
+
+    await using var lector =
+        await comando.ExecuteReaderAsync(cancellationToken);
+
+    if (await lector.ReadAsync(cancellationToken))
+    {
+        return (
+            Disponible: lector.GetInt64(0),
+            Reservado: lector.GetInt64(1)
+        );
+    }
+
+    return (Disponible: 0L, Reservado: 0L);
+}
+
 }

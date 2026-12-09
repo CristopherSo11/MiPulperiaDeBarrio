@@ -1,0 +1,294 @@
+@model MiPulperia.Model.Producto
+
+@{
+    ViewData["Title"] = "Detalle del producto";
+}
+
+<div class="container mt-4">
+
+    <h2 class="mb-3">Detalle del producto</h2>
+
+    <a asp-action="Index"
+       class="btn btn-secondary mb-3">
+        Volver a productos
+    </a>
+
+    <div class="card mb-4">
+
+        <div class="card-header bg-dark text-white">
+            Información del producto
+        </div>
+
+        <div class="card-body">
+
+            <h3>@Model.Nombre</h3>
+
+            <p>
+                <strong>Código:</strong> @Model.Codigo
+            </p>
+
+            <p>
+                <strong>Descripción:</strong>
+                @Model.Descripcion
+            </p>
+
+            <h4 class="text-success">
+                ₡@Model.Precio.ToString("N2")
+            </h4>
+
+            <hr />
+
+            <div class="row">
+
+                <div class="col-md-4">
+                    <strong>Máximo de reserva:</strong>
+                    @Model.MaximoReserva unidades
+                </div>
+
+                <div class="col-md-4">
+                    <strong>Vigencia:</strong>
+                    @Model.HorasReserva horas
+                </div>
+
+                <div class="col-md-4">
+                    <strong>Existencia mínima:</strong>
+                    @Model.ExistenciaMinima
+                </div>
+
+            </div>
+
+            <hr />
+
+            <strong>Atributos del producto:</strong>
+
+            <pre class="bg-light p-3 mt-2 rounded">@Model.Atributos</pre>
+
+        </div>
+
+    </div>
+
+    <h4>Disponibilidad por sucursal</h4>
+
+    <div class="alert alert-info py-2">
+        Monitoreo de conexión:
+        <strong id="estadoSignalR">Conectando...</strong>
+    </div>
+
+    <div id="errorConsulta"
+         class="alert alert-warning d-none">
+        No fue posible consultar las existencias.
+        Reintentando...
+    </div>
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered table-striped">
+
+            <thead class="table-dark">
+                <tr>
+                    <th>Sucursal</th>
+                    <th>Disponible</th>
+                    <th>Reservado</th>
+                    <th>Conexión</th>
+                </tr>
+            </thead>
+
+            <tbody id="tablaExistencias">
+
+                <tr>
+                    <td colspan="4"
+                        class="text-center text-muted">
+                        Consultando existencias...
+                    </td>
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+@section Scripts {
+
+    <script src="~/lib/signalr/signalr.min.js"></script>
+
+    <script>
+
+        $(function () {
+
+            const urlConsulta =
+                '@Url.Action("Disponibilidad", "Productos", new { id = Model.IdProducto })';
+
+            let consultando = false;
+            let pendiente = false;
+            let temporizador;
+
+            async function cargarExistencias() {
+
+                if (consultando) {
+                    pendiente = true;
+                    return;
+                }
+
+                consultando = true;
+
+                try {
+
+                    const datos = await $.getJSON(urlConsulta);
+
+                    $("#errorConsulta").addClass("d-none");
+
+                    const tabla = $("#tablaExistencias");
+
+                    tabla.empty();
+
+                    datos.forEach(function (sucursal) {
+
+                        const fila = $("<tr>");
+
+                        $("<td>")
+                            .text(sucursal.sucursal)
+                            .appendTo(fila);
+
+                        $("<td>")
+                            .text(sucursal.disponible ?? "—")
+                            .appendTo(fila);
+
+                        $("<td>")
+                            .text(sucursal.reservado ?? "—")
+                            .appendTo(fila);
+
+                        const celda = $("<td>");
+
+                        const estado = $("<span>")
+                            .addClass("badge");
+
+                        if (sucursal.conectado) {
+
+                            estado.addClass("bg-success")
+                                .text("Disponible");
+
+                        } else {
+
+                            fila.addClass("table-secondary");
+
+                            estado.addClass("bg-secondary")
+                                .text(sucursal.activa
+                                    ? "No disponible"
+                                    : "Inactiva");
+                        }
+
+                        celda.append(estado);
+
+                        if (!sucursal.conectado) {
+
+                            $("<div>")
+                                .addClass("small text-muted mt-2")
+                                .text(sucursal.mensaje)
+                                .appendTo(celda);
+                        }
+
+                        fila.append(celda);
+                        tabla.append(fila);
+                    });
+
+                } catch (error) {
+
+                    $("#errorConsulta").removeClass("d-none");
+
+                    $("#tablaExistencias").empty();
+
+                    console.error(error);
+
+                } finally {
+
+                    consultando = false;
+
+                    if (pendiente) {
+                        pendiente = false;
+                        cargarExistencias();
+                    }
+                }
+            }
+
+            function programarConsulta() {
+
+                clearTimeout(temporizador);
+
+                temporizador = setTimeout(
+                    cargarExistencias, 500);
+            }
+
+            const conexion = new signalR.HubConnectionBuilder()
+                .withUrl("/hubs/sucursales")
+                .withAutomaticReconnect()
+                .build();
+
+            conexion.on(
+                "EstadoSucursalActualizado",
+                function () {
+                    programarConsulta();
+                }
+            );
+
+            conexion.onreconnecting(function () {
+
+                $("#estadoSignalR")
+                    .removeClass("text-success text-danger")
+                    .addClass("text-warning")
+                    .text("Reconectando...");
+            });
+
+            conexion.onreconnected(function () {
+
+                $("#estadoSignalR")
+                    .removeClass("text-warning text-danger")
+                    .addClass("text-success")
+                    .text("Conectado");
+
+                cargarExistencias();
+            });
+
+            conexion.onclose(function () {
+
+                $("#estadoSignalR")
+                    .removeClass("text-success text-warning")
+                    .addClass("text-danger")
+                    .text("Desconectado");
+
+                setTimeout(iniciarConexion, 5000);
+            });
+
+            async function iniciarConexion() {
+
+                try {
+
+                    await conexion.start();
+
+                    $("#estadoSignalR")
+                        .removeClass("text-danger text-warning")
+                        .addClass("text-success")
+                        .text("Conectado");
+
+                    cargarExistencias();
+
+                } catch (error) {
+
+                    $("#estadoSignalR")
+                        .addClass("text-danger")
+                        .text("Error de conexión");
+
+                    setTimeout(iniciarConexion, 5000);
+                }
+            }
+
+            cargarExistencias();
+
+            iniciarConexion();
+
+        });
+
+    </script>
+}

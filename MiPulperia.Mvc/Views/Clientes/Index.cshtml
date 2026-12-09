@@ -9,25 +9,26 @@
     <h2 class="mb-3">Clientes de Mi Pulpería</h2>
 
     <a asp-controller="Clientes"
-    asp-action="Crear"
-    class="btn btn-primary mb-3">
+       asp-action="Crear"
+       class="btn btn-primary mb-3">
         + Nuevo cliente
     </a>
 
     <p class="text-muted">
-        Listado de clientes registrados en el sistema.
+        Consulte los clientes por nombre y acceda
+        a su historial de reservas.
     </p>
 
     @if (TempData["Mensaje"] != null)
     {
-        <div class="alert alert-success" role="alert">
+        <div class="alert alert-success">
             @TempData["Mensaje"]
         </div>
     }
 
     @if (TempData["Error"] != null)
     {
-        <div class="alert alert-danger" role="alert">
+        <div class="alert alert-danger">
             @TempData["Error"]
         </div>
     }
@@ -48,6 +49,7 @@
             </thead>
 
             <tbody>
+
                 @if (Model != null && Model.Count > 0)
                 {
                     @foreach (var cliente in Model)
@@ -57,21 +59,30 @@
                             <td>@cliente.Identificacion</td>
                             <td>@cliente.Nombre</td>
                             <td>@cliente.Correo</td>
+
                             <td>
                                 @(cliente.Telefono ?? "Sin teléfono")
                             </td>
+
                             <td>
                                 <a asp-controller="Clientes"
-                                asp-action="Editar"
-                                asp-route-id="@cliente.IdCliente"
-                                class="btn btn-warning btn-sm me-1">
+                                   asp-action="Detalle"
+                                   asp-route-id="@cliente.IdCliente"
+                                   class="btn btn-info btn-sm me-1">
+                                    Ver reservas
+                                </a>
+
+                                <a asp-controller="Clientes"
+                                   asp-action="Editar"
+                                   asp-route-id="@cliente.IdCliente"
+                                   class="btn btn-warning btn-sm me-1">
                                     Editar
                                 </a>
-                                
+
                                 <a asp-controller="Clientes"
-                                asp-action="Eliminar"
-                                asp-route-id="@cliente.IdCliente"
-                                class="btn btn-danger btn-sm">
+                                   asp-action="Eliminar"
+                                   asp-route-id="@cliente.IdCliente"
+                                   class="btn btn-danger btn-sm">
                                     Eliminar
                                 </a>
                             </td>
@@ -87,7 +98,7 @@
                         </td>
                     </tr>
                 }
-                
+
             </tbody>
 
         </table>

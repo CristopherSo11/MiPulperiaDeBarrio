@@ -13,7 +13,8 @@ public class ReservaRepositorio
         _conexion = conexion;
     }
 
-    public async Task<List<Reserva>> ListarAsync()
+    public async Task<List<Reserva>> ListarAsync(
+    int? idCliente = null)
     {
         var reservas = new List<Reserva>();
 
@@ -43,13 +44,17 @@ public class ReservaRepositorio
                 ON s.id_sucursal = inv.id_sucursal
             INNER JOIN user_12.mp_productos p
                 ON p.id_producto = inv.id_producto
+            WHERE (@id_cliente IS NULL OR r.id_cliente = @id_cliente)
             ORDER BY r.fecha_reserva DESC,
-                     r.id_reserva DESC;
+                    r.id_reserva DESC;
             """;
 
         await using var comando =
             new NpgsqlCommand(sql, conexion);
-
+        comando.Parameters.Add(
+            "id_cliente",
+            NpgsqlTypes.NpgsqlDbType.Integer
+        ).Value = (object?)idCliente ?? DBNull.Value;
         await using var lector =
             await comando.ExecuteReaderAsync();
 

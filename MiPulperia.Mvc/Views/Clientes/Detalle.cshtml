@@ -1,0 +1,202 @@
+@model MiPulperia.Mvc.ViewModels.ClienteDetalleViewModel
+
+@{
+    ViewData["Title"] = "Historial de reservas";
+
+    var zonaHoraria =
+        TimeZoneInfo.FindSystemTimeZoneById(
+            "America/Costa_Rica");
+}
+
+<div class="container mt-4">
+
+    <h2 class="mb-3">Historial de reservas</h2>
+
+    <a asp-action="Index"
+       class="btn btn-secondary mb-3">
+        Volver a clientes
+    </a>
+
+    <div class="card mb-4">
+
+        <div class="card-header bg-dark text-white">
+            Información del cliente
+        </div>
+
+        <div class="card-body">
+
+            <h4>@Model.Cliente.Nombre</h4>
+
+            <p class="mb-1">
+                <strong>Identificación:</strong>
+                @Model.Cliente.Identificacion
+            </p>
+
+            <p class="mb-1">
+                <strong>Correo:</strong>
+                @Model.Cliente.Correo
+            </p>
+
+            <p class="mb-0">
+                <strong>Teléfono:</strong>
+                @(Model.Cliente.Telefono ?? "Sin teléfono")
+            </p>
+
+        </div>
+
+    </div>
+
+    <div class="row mb-4">
+
+        <div class="col-md-3 mb-2">
+            <div class="card text-center h-100">
+                <div class="card-body">
+                    <h3>@Model.Reservas.Count</h3>
+                    <p class="mb-0">Total de reservas</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3 mb-2">
+            <div class="card text-center border-warning h-100">
+                <div class="card-body">
+                    <h3 class="text-warning">
+                        @Model.Reservas.Count(r => r.Estado == "RESERVADO")
+                    </h3>
+                    <p class="mb-0">Reservadas</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3 mb-2">
+            <div class="card text-center border-success h-100">
+                <div class="card-body">
+                    <h3 class="text-success">
+                        @Model.Reservas.Count(r => r.Estado == "COMPRADO")
+                    </h3>
+                    <p class="mb-0">Compradas</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3 mb-2">
+            <div class="card text-center border-danger h-100">
+                <div class="card-body">
+                    <h3 class="text-danger">
+                        @Model.Reservas.Count(r => r.Estado == "CANCELADO")
+                    </h3>
+                    <p class="mb-0">Canceladas</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <h4>Detalle de reservas</h4>
+
+    <p class="text-muted">
+        Ordenadas de la más reciente a la más antigua.
+    </p>
+
+    <div class="table-responsive">
+
+        <table class="table table-bordered table-striped">
+
+            <thead class="table-dark">
+                <tr>
+                    <th>ID</th>
+                    <th>Producto</th>
+                    <th>Sucursal</th>
+                    <th>Cantidad</th>
+                    <th>Precio unitario</th>
+                    <th>Total</th>
+                    <th>Fecha de reserva</th>
+                    <th>Vencimiento</th>
+                    <th>Resultado</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                @if (Model.Reservas.Count == 0)
+                {
+                    <tr>
+                        <td colspan="9"
+                            class="text-center text-muted">
+                            Este cliente no tiene reservas registradas.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var reserva in Model.Reservas)
+                    {
+                        var fechaReserva =
+                            TimeZoneInfo.ConvertTimeFromUtc(
+                                DateTime.SpecifyKind(
+                                    reserva.FechaReserva,
+                                    DateTimeKind.Utc),
+                                zonaHoraria);
+
+                        var fechaVencimiento =
+                            TimeZoneInfo.ConvertTimeFromUtc(
+                                DateTime.SpecifyKind(
+                                    reserva.FechaVencimiento,
+                                    DateTimeKind.Utc),
+                                zonaHoraria);
+
+                        <tr>
+                            <td>@reserva.IdReserva</td>
+                            <td>@reserva.Producto</td>
+                            <td>@reserva.Sucursal</td>
+                            <td>@reserva.Cantidad</td>
+
+                            <td>
+                                ₡@reserva.PrecioUnitario.ToString("N2")
+                            </td>
+
+                            <td>
+                                ₡@reserva.Total.ToString("N2")
+                            </td>
+
+                            <td>
+                                @fechaReserva.ToString("dd/MM/yyyy HH:mm")
+                            </td>
+
+                            <td>
+                                @fechaVencimiento.ToString("dd/MM/yyyy HH:mm")
+                            </td>
+
+                            <td>
+                                @switch (reserva.Estado)
+                                {
+                                    case "COMPRADO":
+                                        <span class="badge bg-success">
+                                            Comprado
+                                        </span>
+                                        break;
+
+                                    case "CANCELADO":
+                                        <span class="badge bg-danger">
+                                            Cancelado
+                                        </span>
+                                        break;
+
+                                    default:
+                                        <span class="badge bg-warning text-dark">
+                                            Reservado
+                                        </span>
+                                        break;
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>

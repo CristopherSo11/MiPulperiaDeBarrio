@@ -3,25 +3,133 @@ using MiPulperia.Data.Repositorios;
 using MiPulperia.Model;
 using Npgsql;
 using System.Text.Json;
+using MiPulperia.Mvc.Servicios;
+using Polly.CircuitBreaker;
 
 namespace MiPulperia.Mvc.Controllers;
 
 public class ProductosController : Controller
 {
     private readonly ProductoRepositorio _repositorio;
+    private readonly SucursalRepositorio _sucursales;
+    private readonly CircuitoSucursalService _circuitos;
+    private readonly SimulacionSucursalesService _simulacion;
 
-    public ProductosController(ProductoRepositorio repositorio)
+    public ProductosController(
+        ProductoRepositorio repositorio,
+        SucursalRepositorio sucursales,
+        CircuitoSucursalService circuitos,
+        SimulacionSucursalesService simulacion)
     {
         _repositorio = repositorio;
+        _sucursales = sucursales;
+        _circuitos = circuitos;
+        _simulacion = simulacion;
     }
 
     // CONSULTAR PRODUCTOS
+
 
     [HttpGet]
     public async Task<IActionResult> Index()
     {
         var productos = await _repositorio.ListarAsync();
+
         return View(productos);
+    }
+
+    // DETALLE DEL PRODUCTO
+
+    [HttpGet]
+    public async Task<IActionResult> Detalle(int id)
+    {
+        var producto = await _repositorio.ObtenerPorIdAsync(id);
+
+        if (producto == null)
+        {
+            return NotFound();
+        }
+
+        return View(producto);
+    }
+
+    // CONSULTAR DISPONIBILIDAD POR SUCURSAL
+
+    [HttpGet]
+    public async Task<IActionResult> Disponibilidad(
+        int id, CancellationToken cancellationToken)
+    {
+        var sucursales = await _sucursales.ListarAsync();
+
+        var resultados = new List<object>();
+
+        foreach (var sucursal in sucursales)
+        {
+            long? disponible = null;
+            long? reservado = null;
+
+            bool conectado = false;
+
+            string mensaje = sucursal.Activa
+                ? CircuitoSucursalService.MensajeNoDisponible
+                : "Sucursal inactiva.";
+
+            if (sucursal.Activa)
+            {
+                try
+                {
+                    var cantidades = await _circuitos.EjecutarAsync(
+                        sucursal.IdSucursal,
+                        async token =>
+                        {
+                            if (_simulacion.TieneFallo(
+                                sucursal.IdSucursal))
+                            {
+                                throw new TimeoutException(
+                                    "Fallo de conexión simulado.");
+                            }
+
+                            return await _repositorio
+                                .ObtenerExistenciasPorSucursalAsync(
+                                    id,
+                                    sucursal.IdSucursal,
+                                    token);
+                        },
+                        cancellationToken);
+
+                    disponible = cantidades.Disponible;
+                    reservado = cantidades.Reservado;
+
+                    conectado = true;
+                    mensaje = "Disponible";
+                }
+                catch (BrokenCircuitException)
+                {
+                    conectado = false;
+                }
+                catch (NpgsqlException ex) when (ex.IsTransient)
+                {
+                    conectado = false;
+                }
+                catch (TimeoutException)
+                {
+                    conectado = false;
+                }
+            }
+
+            resultados.Add(new
+            {
+                idSucursal = sucursal.IdSucursal,
+                sucursal = sucursal.Nombre,
+                activa = sucursal.Activa,
+                conectado,
+                disponible,
+                reservado,
+                mensaje
+            });
+        }
+
+        return Json(resultados);
     }
 
     // CREAR PRODUCTO
