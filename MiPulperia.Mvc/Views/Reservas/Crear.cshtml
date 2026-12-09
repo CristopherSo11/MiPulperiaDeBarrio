@@ -1,0 +1,114 @@
+@model MiPulperia.Model.Reserva
+
+@{
+    ViewData["Title"] = "Nueva reserva";
+}
+
+<h1>Nueva reserva</h1>
+
+<p class="text-muted">
+    Registro de reservas de productos por sucursal
+</p>
+
+<div class="alert alert-info">
+    La cantidad máxima, el precio y el vencimiento
+    se determinan automáticamente según el producto.
+</div>
+
+<div class="card shadow-sm">
+
+    <div class="card-header bg-primary text-white">
+        <h5 class="mb-0">Información de la reserva</h5>
+    </div>
+
+    <div class="card-body">
+
+        <form asp-action="Crear" method="post">
+
+            <div asp-validation-summary="ModelOnly"
+                 class="text-danger mb-3">
+            </div>
+
+            <div class="mb-3">
+
+                <label asp-for="IdCliente"
+                       class="form-label">
+                    Cliente
+                </label>
+
+                <select asp-for="IdCliente"
+                        asp-items="ViewBag.Clientes"
+                        class="form-select">
+
+                    <option value="">
+                        Seleccione un cliente
+                    </option>
+
+                </select>
+
+                <span asp-validation-for="IdCliente"
+                      class="text-danger">
+                </span>
+
+            </div>
+
+            <div class="mb-3">
+
+                <label asp-for="IdInventario"
+                       class="form-label">
+                    Sucursal y producto
+                </label>
+
+                <select asp-for="IdInventario"
+                        asp-items="ViewBag.Inventarios"
+                        class="form-select">
+
+                    <option value="">
+                        Seleccione un producto
+                    </option>
+
+                </select>
+
+                <span asp-validation-for="IdInventario"
+                      class="text-danger">
+                </span>
+
+            </div>
+
+            <div class="mb-3">
+
+                <label asp-for="Cantidad"
+                       class="form-label">
+                    Cantidad a reservar
+                </label>
+
+                <input asp-for="Cantidad"
+                       type="number"
+                       min="1"
+                       class="form-control" />
+
+                <span asp-validation-for="Cantidad"
+                      class="text-danger">
+                </span>
+
+            </div>
+
+            <button type="submit"
+                    class="btn btn-success">
+                Registrar reserva
+            </button>
+
+            <a asp-action="Index"
+               class="btn btn-secondary">
+                Volver
+            </a>
+
+        </form>
+
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

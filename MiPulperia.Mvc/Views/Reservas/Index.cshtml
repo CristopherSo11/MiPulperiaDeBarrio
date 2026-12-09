@@ -1,0 +1,171 @@
+@model List<MiPulperia.Model.Reserva>
+
+@{
+    ViewData["Title"] = "Reservas";
+
+    var zonaCostaRica =
+        TimeZoneInfo.FindSystemTimeZoneById(
+            "America/Costa_Rica");
+}
+
+<h1>Gestión de reservas</h1>
+
+<p class="text-muted">
+    Mi Pulpería de Barrio - Reservas de productos
+</p>
+
+@if (TempData["Exito"] != null)
+{
+    <div class="alert alert-success">
+        <strong>¡Operación exitosa!</strong>
+        @TempData["Exito"]
+    </div>
+}
+
+<div class="row mb-4">
+
+    <div class="col-md-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <small>Total de reservas</small>
+                <h3 class="text-primary">
+                    @Model.Count
+                </h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <small>Reservadas</small>
+                <h3 class="text-warning">
+                    @Model.Count(r => r.Estado == "RESERVADO")
+                </h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <small>Compradas</small>
+                <h3 class="text-success">
+                    @Model.Count(r => r.Estado == "COMPRADO")
+                </h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <small>Canceladas</small>
+                <h3 class="text-danger">
+                    @Model.Count(r => r.Estado == "CANCELADO")
+                </h3>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="card shadow-sm">
+
+    <div class="card-header bg-dark text-white
+                d-flex justify-content-between
+                align-items-center">
+
+        <h5 class="mb-0">Historial de reservas</h5>
+
+        <a asp-action="Crear" class="btn btn-success">
+            + Nueva reserva
+        </a>
+
+    </div>
+
+    <div class="card-body">
+
+        <div class="table-responsive">
+
+            <table class="table table-striped table-hover">
+
+                <thead class="table-dark">
+                    <tr>
+                        <th>ID</th>
+                        <th>Cliente</th>
+                        <th>Sucursal</th>
+                        <th>Producto</th>
+                        <th>Cantidad</th>
+                        <th>Total</th>
+                        <th>Fecha de reserva</th>
+                        <th>Vencimiento</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @foreach (var reserva in Model)
+                    {
+                        <tr>
+                            <td>@reserva.IdReserva</td>
+                            <td>@reserva.Cliente</td>
+                            <td>@reserva.Sucursal</td>
+                            <td>@reserva.Producto</td>
+                            <td>@reserva.Cantidad</td>
+
+                            <td>
+                                ₡@reserva.Total.ToString("N2")
+                            </td>
+
+                            <td>
+                                @TimeZoneInfo.ConvertTimeFromUtc(
+                                    DateTime.SpecifyKind(
+                                        reserva.FechaReserva,
+                                        DateTimeKind.Utc),
+                                    zonaCostaRica
+                                ).ToString("dd/MM/yyyy HH:mm")
+                            </td>
+
+                            <td>
+                                @TimeZoneInfo.ConvertTimeFromUtc(
+                                    DateTime.SpecifyKind(
+                                        reserva.FechaVencimiento,
+                                        DateTimeKind.Utc),
+                                    zonaCostaRica
+                                ).ToString("dd/MM/yyyy HH:mm")
+                            </td>
+
+                            <td>
+                                @if (reserva.Estado == "RESERVADO")
+                                {
+                                    <span class="badge bg-warning text-dark">
+                                        Reservado
+                                    </span>
+                                }
+                                else if (reserva.Estado == "COMPRADO")
+                                {
+                                    <span class="badge bg-success">
+                                        Comprado
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">
+                                        Cancelado
+                                    </span>
+                                }
+                            </td>
+                        </tr>
+                    }
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>

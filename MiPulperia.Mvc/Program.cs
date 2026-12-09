@@ -20,7 +20,7 @@ builder.Services.AddSingleton(
     builder.Services.AddScoped<ProductoRepositorio>();
     builder.Services.AddScoped<InventarioRepositorio>();
     builder.Services.AddScoped<IngresoRepositorio>();
-
+    builder.Services.AddScoped<ReservaRepositorio>();
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
