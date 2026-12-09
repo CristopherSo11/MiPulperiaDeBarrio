@@ -18,7 +18,8 @@ builder.Services.AddSingleton(
     builder.Services.AddScoped<SucursalRepositorio>();
     builder.Services.AddScoped<ClienteRepositorio>();
     builder.Services.AddScoped<ProductoRepositorio>();
-
+    builder.Services.AddScoped<InventarioRepositorio>();
+    builder.Services.AddScoped<IngresoRepositorio>();
 
 
 // Add services to the container.

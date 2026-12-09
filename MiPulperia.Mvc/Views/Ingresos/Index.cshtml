@@ -1,0 +1,74 @@
+@model IEnumerable<MiPulperia.Model.Ingreso>
+
+@{
+    ViewData["Title"] = "Ingresos";
+}
+
+<h1>Ingresos de inventario</h1>
+
+<p class="text-muted">
+    Registro de mercancía por sucursal
+</p>
+
+@if (TempData["Exito"] != null)
+{
+    <div class="alert alert-success">
+        <strong>¡Operación exitosa!</strong>
+        @TempData["Exito"]
+    </div>
+}
+
+<div class="alert alert-info">
+    Los ingresos registrados no pueden modificarse
+    ni eliminarse.
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-dark text-white
+                d-flex justify-content-between align-items-center">
+
+        <h5 class="mb-0">Historial de ingresos</h5>
+
+        <a asp-action="Crear" class="btn btn-success">
+            + Registrar ingreso
+        </a>
+    </div>
+
+    <div class="card-body table-responsive">
+
+        <table class="table table-striped table-hover">
+
+            <thead class="table-dark">
+                <tr>
+                    <th>ID</th>
+                    <th>Sucursal</th>
+                    <th>Producto</th>
+                    <th>Cantidad</th>
+                    <th>Fecha</th>
+                    <th>Referencia</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td>@item.IdIngreso</td>
+                        <td>@item.Sucursal</td>
+                        <td>@item.Producto</td>
+                        <td>
+                            <span class="badge bg-success">
+                                +@item.Cantidad
+                            </span>
+                        </td>
+                        <td>
+                            @item.FechaIngreso.ToString("dd/MM/yyyy HH:mm")
+                        </td>
+                        <td>@(item.Referencia ?? "Sin referencia")</td>
+                    </tr>
+                }
+            </tbody>
+
+        </table>
+    </div>
+</div>

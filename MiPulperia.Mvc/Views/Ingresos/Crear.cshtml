@@ -1,0 +1,92 @@
+@model MiPulperia.Model.Ingreso
+
+@{
+    ViewData["Title"] = "Registrar ingreso";
+}
+
+<h1>Registrar ingreso de mercancía</h1>
+
+<p class="text-muted">
+    Agregar unidades al inventario de una sucursal
+</p>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-primary text-white">
+        Información del ingreso
+    </div>
+
+    <div class="card-body">
+
+        <form asp-action="Crear" method="post">
+
+            <div asp-validation-summary="ModelOnly"
+                 class="text-danger"></div>
+
+            <div class="mb-3">
+                <label class="form-label">
+                    Sucursal y producto
+                </label>
+
+                <select asp-for="IdInventario"
+                        asp-items="ViewBag.Inventarios"
+                        class="form-select">
+
+                    <option value="">
+                        Seleccione un inventario
+                    </option>
+
+                </select>
+
+                <span asp-validation-for="IdInventario"
+                      class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Cantidad"
+                       class="form-label"></label>
+
+                <input asp-for="Cantidad"
+                       type="number"
+                       min="1"
+                       class="form-control" />
+
+                <span asp-validation-for="Cantidad"
+                      class="text-danger"></span>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Referencia"
+                       class="form-label"></label>
+
+                <input asp-for="Referencia"
+                       class="form-control"
+                       placeholder="Factura, proveedor o referencia" />
+
+                <span asp-validation-for="Referencia"
+                      class="text-danger"></span>
+            </div>
+
+            <div class="alert alert-warning">
+                Verifique la información antes de registrar.
+                El ingreso no podrá modificarse ni eliminarse.
+            </div>
+
+            <button type="submit" class="btn btn-success">
+                Registrar ingreso
+            </button>
+
+            <a asp-action="Index"
+               class="btn btn-secondary">
+                Volver
+            </a>
+
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync(
+            "_ValidationScriptsPartial");
+    }
+}

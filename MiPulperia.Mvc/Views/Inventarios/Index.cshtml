@@ -1,0 +1,129 @@
+@model IEnumerable<MiPulperia.Model.Existencia>
+
+@{
+    ViewData["Title"] = "Inventarios";
+}
+
+<h1>Control de inventarios</h1>
+
+<p class="text-muted">
+    Mi Pulpería de Barrio - Existencias por sucursal
+</p>
+
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card shadow-sm p-3">
+            <small>Total ingresado</small>
+            <h3 class="text-primary">
+                @Model.Sum(i => i.TotalIngresado)
+            </h3>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm p-3">
+            <small>Total reservado</small>
+            <h3 class="text-warning">
+                @Model.Sum(i => i.TotalReservado)
+            </h3>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm p-3">
+            <small>Total comprado</small>
+            <h3 class="text-info">
+                @Model.Sum(i => i.TotalComprado)
+            </h3>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card shadow-sm p-3">
+            <small>Total disponible</small>
+            <h3 class="text-success">
+                @Model.Sum(i => i.Disponible)
+            </h3>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-dark text-white">
+        Existencias por sucursal
+    </div>
+
+    <div class="card-body table-responsive">
+
+        <input type="text"
+               id="filtroInventarios"
+               class="form-control mb-3"
+               placeholder="Buscar producto o sucursal..." />
+
+        <table class="table table-striped table-hover"
+               id="tablaInventarios">
+
+            <thead class="table-dark">
+                <tr>
+                    <th>Sucursal</th>
+                    <th>Código</th>
+                    <th>Producto</th>
+                    <th>Precio</th>
+                    <th>Ingresado</th>
+                    <th>Reservado</th>
+                    <th>Comprado</th>
+                    <th>Disponible</th>
+                    <th>Mínimo</th>
+                    <th>Estado</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td>@item.Sucursal</td>
+                        <td>@item.CodigoProducto</td>
+                        <td>@item.Producto</td>
+                        <td>₡@item.Precio.ToString("N2")</td>
+                        <td>@item.TotalIngresado</td>
+                        <td>@item.TotalReservado</td>
+                        <td>@item.TotalComprado</td>
+                        <td>@item.Disponible</td>
+                        <td>@item.ExistenciaMinima</td>
+                        <td>
+                            @if (item.StockBajo)
+                            {
+                                <span class="badge bg-danger">
+                                    Stock bajo
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">
+                                    Disponible
+                                </span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            $("#filtroInventarios").on("input", function () {
+                var texto = $(this).val().toLowerCase();
+
+                $("#tablaInventarios tbody tr").filter(function () {
+                    $(this).toggle(
+                        $(this).text().toLowerCase().indexOf(texto) > -1
+                    );
+                });
+            });
+        });
+    </script>
+}
