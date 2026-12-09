@@ -27,7 +27,24 @@ public class ReservasController : Controller
 
         return View(reservas);
     }
+[HttpPost]
+[ValidateAntiForgeryToken]
+public async Task<IActionResult> Comprar(int id)
+{
+    try
+    {
+        await _reservas.ComprarAsync(id);
 
+        TempData["Exito"] =
+            "Compra realizada correctamente.";
+    }
+    catch (ArgumentException ex)
+    {
+        TempData["Error"] = ex.Message;
+    }
+
+    return RedirectToAction(nameof(Index));
+}
     [HttpGet]
     public async Task<IActionResult> Crear()
     {

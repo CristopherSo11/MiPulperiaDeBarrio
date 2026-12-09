@@ -266,4 +266,35 @@ public class ReservaRepositorio
             throw;
         }
     }
+    public async Task ComprarAsync(int idReserva)
+{
+    await using var conexion =
+        _conexion.CrearConexion();
+
+    await conexion.OpenAsync();
+
+    const string sql = """
+        UPDATE user_12.mp_reservas
+        SET estado = 'COMPRADO'
+        WHERE id_reserva = @id
+          AND estado = 'RESERVADO'
+          AND fecha_vencimiento > clock_timestamp();
+        """;
+
+    await using var comando =
+        new NpgsqlCommand(sql, conexion);
+
+    comando.Parameters.AddWithValue(
+        "id", idReserva);
+
+    int filasAfectadas =
+        await comando.ExecuteNonQueryAsync();
+
+    if (filasAfectadas == 0)
+    {
+        throw new ArgumentException(
+            "La reserva no existe, ha vencido " +
+            "o ya fue procesada.");
+    }
+}
 }
