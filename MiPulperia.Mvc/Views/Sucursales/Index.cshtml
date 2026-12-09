@@ -1,4 +1,3 @@
-
 @model List<MiPulperia.Model.Sucursal>
 
 @{
@@ -13,20 +12,25 @@
         Listado de sucursales registradas en el sistema.
     </p>
 
-@if (TempData["Error"] != null)
-{
-    <div class="alert alert-danger alert-dismissible fade show"
-         role="alert">
-
-        @TempData["Error"]
-
-        <button type="button"
-                class="btn-close"
-                data-bs-dismiss="alert"
-                aria-label="Cerrar">
-        </button>
+    <div class="alert alert-info py-2">
+        Monitoreo de conexión:
+        <strong id="estadoSignalR">Conectando...</strong>
     </div>
-}
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show"
+             role="alert">
+
+            @TempData["Error"]
+
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Cerrar">
+            </button>
+        </div>
+    }
 
     @if (TempData["Mensaje"] != null)
     {
@@ -60,6 +64,7 @@
                     <th>Dirección</th>
                     <th>Teléfono</th>
                     <th>Estado</th>
+                    <th>Conexión</th>
                     <th>Acciones</th>
                 </tr>
             </thead>
@@ -70,7 +75,9 @@
                 {
                     @foreach (var sucursal in Model)
                     {
-                        <tr>
+                        <tr id="sucursal-@sucursal.IdSucursal"
+                            data-activa="@(sucursal.Activa ? "true" : "false")">
+
                             <td>@sucursal.IdSucursal</td>
 
                             <td>@sucursal.Nombre</td>
@@ -95,28 +102,44 @@
                                     </span>
                                 }
                             </td>
-                            
+
+                            <td>
+                                <span id="conexion-@sucursal.IdSucursal"
+                                      class="badge bg-secondary">
+                                    Verificando...
+                                </span>
+
+                                <div id="mensaje-@sucursal.IdSucursal"
+                                     class="small text-muted mt-2 d-none">
+                                    Agency temporarily unavailable.
+                                    Our system is optimizing connection.
+                                    Retrying soon.
+                                </div>
+                            </td>
+
                             <td>
                                 <a asp-controller="Sucursales"
-                                asp-action="Editar"
-                                asp-route-id="@sucursal.IdSucursal"
-                                class="btn btn-warning btn-sm me-1">
+                                   asp-action="Editar"
+                                   asp-route-id="@sucursal.IdSucursal"
+                                   class="btn btn-warning btn-sm me-1">
                                     Editar
                                 </a>
+
                                 <a asp-controller="Sucursales"
-                                asp-action="Eliminar"
-                                asp-route-id="@sucursal.IdSucursal"
-                                class="btn btn-danger btn-sm">
+                                   asp-action="Eliminar"
+                                   asp-route-id="@sucursal.IdSucursal"
+                                   class="btn btn-danger btn-sm">
                                     Eliminar
                                 </a>
                             </td>
+
                         </tr>
                     }
                 }
                 else
                 {
                     <tr>
-                        <td colspan="6"
+                        <td colspan="7"
                             class="text-center text-muted">
                             No hay sucursales registradas.
                         </td>
@@ -130,3 +153,162 @@
     </div>
 
 </div>
+
+@section Scripts {
+
+    <script src="~/lib/signalr/signalr.min.js"></script>
+
+    <script>
+
+        $(function () {
+
+            function actualizarSucursal(id, disponible, mensaje) {
+
+                const fila = $("#sucursal-" + id);
+                const estado = $("#conexion-" + id);
+                const detalle = $("#mensaje-" + id);
+
+                if (!fila.length) {
+                    return;
+                }
+
+                estado.removeClass(
+                    "bg-success bg-danger bg-secondary bg-warning"
+                );
+
+                if (fila.attr("data-activa") === "false") {
+
+                    estado.addClass("bg-secondary")
+                        .text("Inactiva");
+
+                    detalle.addClass("d-none");
+                    fila.removeClass("table-secondary");
+
+                    return;
+                }
+
+                if (disponible) {
+
+                    estado.addClass("bg-success")
+                        .text("Disponible");
+
+                    fila.removeClass("table-secondary");
+
+                    detalle.addClass("d-none");
+
+                } else {
+
+                    estado.addClass("bg-secondary")
+                        .text("No disponible");
+
+                    fila.addClass("table-secondary");
+
+                    detalle.text(
+                        mensaje ||
+                        "Agency temporarily unavailable. Our system is optimizing connection. Retrying soon."
+                    ).removeClass("d-none");
+                }
+            }
+
+            function marcarSinMonitoreo() {
+
+                $("tr[data-activa='true']").each(function () {
+
+                    const id = this.id.replace("sucursal-", "");
+
+                    $("#conexion-" + id)
+                        .removeClass("bg-success bg-danger bg-warning")
+                        .addClass("bg-secondary")
+                        .text("Sin monitoreo");
+
+                    $("#mensaje-" + id).addClass("d-none");
+
+                    $(this).removeClass("table-secondary");
+                });
+            }
+
+            $("tr[data-activa='false']").each(function () {
+
+                const id = this.id.replace("sucursal-", "");
+
+                actualizarSucursal(id, false, "");
+            });
+
+            const conexion = new signalR.HubConnectionBuilder()
+                .withUrl("/hubs/sucursales")
+                .withAutomaticReconnect()
+                .build();
+
+            conexion.on(
+                "EstadoSucursalActualizado",
+                function (id, disponible, mensaje) {
+
+                    actualizarSucursal(
+                        id,
+                        disponible,
+                        mensaje
+                    );
+                }
+            );
+
+            conexion.onreconnecting(function () {
+
+                $("#estadoSignalR")
+                    .text("Reconectando...")
+                    .removeClass("text-success")
+                    .addClass("text-warning");
+
+                marcarSinMonitoreo();
+            });
+
+            conexion.onreconnected(function () {
+
+                $("#estadoSignalR")
+                    .text("Conectado")
+                    .removeClass("text-danger text-warning")
+                    .addClass("text-success");
+            });
+
+            conexion.onclose(function () {
+
+                $("#estadoSignalR")
+                    .text("Desconectado")
+                    .removeClass("text-success text-warning")
+                    .addClass("text-danger");
+
+                marcarSinMonitoreo();
+
+                setTimeout(iniciarConexion, 5000);
+            });
+
+            async function iniciarConexion() {
+
+                try {
+
+                    await conexion.start();
+
+                    $("#estadoSignalR")
+                        .text("Conectado")
+                        .removeClass("text-danger text-warning")
+                        .addClass("text-success");
+
+                } catch (error) {
+
+                    console.error(error);
+
+                    $("#estadoSignalR")
+                        .text("Error de conexión")
+                        .addClass("text-danger");
+
+                    marcarSinMonitoreo();
+
+                    setTimeout(iniciarConexion, 5000);
+                }
+            }
+
+            iniciarConexion();
+
+        });
+
+    </script>
+}

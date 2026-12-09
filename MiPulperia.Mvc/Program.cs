@@ -1,6 +1,7 @@
 using MiPulperia.Data;
 using MiPulperia.Data.Repositorios;
 using MiPulperia.Mvc.Servicios;
+using MiPulperia.Mvc.Hubs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +25,11 @@ builder.Services.AddSingleton(
     builder.Services.AddScoped<ReservaRepositorio>();
     builder.Services.AddHostedService<
         CancelacionReservasService>();
+
+builder.Services.AddSingleton<CircuitoSucursalService>();
+builder.Services.AddSingleton<SimulacionSucursalesService>();
+builder.Services.AddHostedService<MonitoreoSucursalesService>();
+builder.Services.AddSignalR();
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 
@@ -67,5 +73,35 @@ app.MapGet("/probar-conexion", async (
             "No se pudo conectar con PostgreSQL. Revisa la configuracion y los registros del servidor.");
     }
 });
+
+
+app.MapHub<SucursalesHub>("/hubs/sucursales");
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapPost("/pruebas/sucursales/{id:int}/fallar",
+        (int id, SimulacionSucursalesService simulacion) =>
+        {
+            simulacion.ActivarFallo(id);
+
+            return Results.Ok(new
+            {
+                idSucursal = id,
+                mensaje = "Fallo simulado activado."
+            });
+        });
+
+    app.MapPost("/pruebas/sucursales/{id:int}/recuperar",
+        (int id, SimulacionSucursalesService simulacion) =>
+        {
+            simulacion.DesactivarFallo(id);
+
+            return Results.Ok(new
+            {
+                idSucursal = id,
+                mensaje = "Fallo simulado desactivado."
+            });
+        });
+}
 
 app.Run();
