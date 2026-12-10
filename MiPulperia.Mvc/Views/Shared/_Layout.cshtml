@@ -1,145 +1,253 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@{
+    var controlador = ViewContext.RouteData.Values["controller"]?.ToString();
+    var modulos = new[]
+    {
+        (Nombre: "Inicio", Controlador: "Home", Icono: "bi-grid-1x2"),
+        (Nombre: "Sucursales", Controlador: "Sucursales", Icono: "bi-shop"),
+        (Nombre: "Clientes", Controlador: "Clientes", Icono: "bi-people"),
+        (Nombre: "Productos", Controlador: "Productos", Icono: "bi-box-seam"),
+        (Nombre: "Inventario", Controlador: "Inventarios", Icono: "bi-boxes"),
+        (Nombre: "Ingresos", Controlador: "Ingresos", Icono: "bi-truck"),
+        (Nombre: "Reservas", Controlador: "Reservas", Icono: "bi-bag-check")
+    };
+}
+
+<!DOCTYPE html>
+<html lang="es">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - MiPulperia.Mvc</title>
-    <script type="importmap"></script>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/MiPulperia.Mvc.styles.css" asp-append-version="true" />
+
+    <title>@ViewData["Title"] - Mi Pulpería de Barrio</title>
+
+    <link rel="stylesheet"
+          href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+
+    <link rel="stylesheet"
+          href="~/MiPulperia.Mvc.styles.css"
+          asp-append-version="true" />
+
+    <link rel="stylesheet"
+          href="~/css/site.css"
+          asp-append-version="true" />
 </head>
+
 <body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">MiPulperia.Mvc</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark"
-                            asp-controller="Sucursales"
-                            asp-action="Index">
-                                Sucursales
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark"
-                            asp-controller="Clientes"
-                            asp-action="Index">
-                                Clientes
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark"
-                            asp-controller="Productos"
-                            asp-action="Index">
-                                Productos
-                            </a>
-                        </li>
-                        <li class="nav-item">
-                        <a class="nav-link text-dark"
-                        asp-controller="Inventarios"
-                        asp-action="Index">
-                            Inventarios
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link text-dark"
-                        asp-controller="Ingresos"
-                        asp-action="Index">
-                            Ingresos
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link text-dark"
-                        asp-controller="Reservas"
-                        asp-action="Index">
-                            Reservas
-                        </a>
-                    </li>
-                    </ul>
+
+    <div class="app-shell">
+
+        <aside class="sidebar" id="sidebar">
+
+            <a class="brand"
+               asp-controller="Home"
+               asp-action="Index">
+
+                <div class="brand-icon">
+                    <i class="bi bi-basket2-fill"></i>
                 </div>
+
+                <div>
+                    <div class="brand-title">Mi Pulpería</div>
+                    <div class="brand-subtitle">DE BARRIO</div>
+                </div>
+
+            </a>
+
+            <div class="sidebar-label">
+                ADMINISTRACIÓN
             </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
+
+            <nav class="sidebar-nav">
+
+                @foreach (var modulo in modulos)
+                {
+                    <a class="sidebar-link @(controlador == modulo.Controlador ? "active" : "")"
+                       asp-controller="@modulo.Controlador"
+                       asp-action="Index">
+
+                        <i class="bi @modulo.Icono"></i>
+
+                        <span>@modulo.Nombre</span>
+
+                    </a>
+                }
+
+            </nav>
+
+            <div class="sidebar-bottom">
+
+                <div class="sidebar-project">
+                    <i class="bi bi-mortarboard"></i>
+
+                    <div>
+                        <strong>Proyecto universitario</strong>
+                        <small>Programación Avanzada</small>
+                    </div>
+                </div>
+
+                <div class="sidebar-version">
+                    Mi Pulpería de Barrio · 2026
+                </div>
+
+            </div>
+
+        </aside>
+
+        <div class="app-content">
+
+            <header class="topbar">
+
+                <div class="d-flex align-items-center gap-3">
+
+                    <button type="button"
+                            class="btn mobile-menu"
+                            id="toggleSidebar"
+                            aria-label="Abrir o cerrar menú"
+                            aria-controls="sidebar"
+                            aria-expanded="false">
+
+                        <i class="bi bi-list"></i>
+
+                    </button>
+
+                    <div>
+                        <div class="topbar-title">
+                            Panel administrativo
+                        </div>
+
+                        <div class="topbar-subtitle">
+                            Gestión comercial e inventarios
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="topbar-user">
+
+                    <div class="user-avatar">
+                        <i class="bi bi-person"></i>
+                    </div>
+
+                    <div class="user-description">
+                        <strong>Administración</strong>
+                        <small>Mi Pulpería</small>
+                    </div>
+
+                </div>
+
+            </header>
+
+            <main role="main" class="main-content">
+                @RenderBody()
+            </main>
+
+            <footer class="app-footer">
+                <span>
+                    &copy; 2026 Mi Pulpería de Barrio
+                </span>
+
+                <span>
+                    Universidad Americana · UAM
+                </span>
+            </footer>
+
+        </div>
+
     </div>
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - MiPulperia.Mvc - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-        </div>
-    </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
+
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    <script src="~/js/site.js"
+            asp-append-version="true"></script>
+
     <script>
-    $(function () {
-        const ruta = window.location.pathname.toLowerCase();
+        $(function () {
 
-        const modulos = [
-            "/clientes",
-            "/productos",
-            "/sucursales"
-        ];
+            $("#toggleSidebar").on("click", function () {
+                const abierto = $("#sidebar")
+                    .toggleClass("sidebar-open")
+                    .hasClass("sidebar-open");
 
-        if (!modulos.some(m => ruta === m || ruta === m + "/index")) {
-            return;
-        }
-
-        const tabla = $("table").first();
-
-        if (!tabla.length) return;
-
-        tabla.before(`
-            <div class="mb-3">
-                <label class="form-label">Buscar registros</label>
-                <input type="text"
-                       id="buscadorRegistros"
-                       class="form-control"
-                       placeholder="Escriba el nombre que desea buscar...">
-                <small id="resultadoBusqueda"
-                       class="text-muted"></small>
-            </div>
-        `);
-
-        $("#buscadorRegistros").on("input", function () {
-            const texto = normalizar($(this).val());
-            let total = 0;
-
-            tabla.find("tbody tr").each(function () {
-                const coincide = normalizar($(this).text()).includes(texto);
-                $(this).toggle(coincide);
-
-                if (coincide) total++;
+                $(this).attr("aria-expanded", abierto);
             });
 
-            $("#resultadoBusqueda").text(
-                total + " registro(s) encontrado(s)"
-            );
-        });
+            const ruta = window.location.pathname
+                .toLowerCase();
 
-        function normalizar(texto) {
-            return texto.toLowerCase()
-                .normalize("NFD")
-                .replace(/[\u0300-\u036f]/g, "");
-        }
-    });
-</script>
+            const modulos = [
+                "/clientes",
+                "/productos",
+                "/sucursales"
+            ];
+
+            if (!modulos.some(m =>
+                ruta === m || ruta === m + "/index")) {
+                return;
+            }
+
+            const tabla = $("table").first();
+
+            if (!tabla.length) return;
+
+            tabla.before(`
+                <div class="search-panel mb-3">
+                    <label class="form-label"
+                           for="buscadorRegistros">
+                        Buscar registros
+                    </label>
+
+                    <div class="input-group">
+                        <span class="input-group-text">
+                            <i class="bi bi-search"></i>
+                        </span>
+
+                        <input type="text"
+                               id="buscadorRegistros"
+                               class="form-control"
+                               placeholder="Escriba el nombre que desea buscar...">
+                    </div>
+
+                    <small id="resultadoBusqueda"
+                           class="text-muted"></small>
+                </div>
+            `);
+
+            $("#buscadorRegistros").on("input", function () {
+
+                const texto = normalizar($(this).val());
+
+                let total = 0;
+
+                tabla.find("tbody tr").each(function () {
+
+                    const coincide = normalizar(
+                        $(this).text()
+                    ).includes(texto);
+
+                    $(this).toggle(coincide);
+
+                    if (coincide) total++;
+                });
+
+                $("#resultadoBusqueda").text(
+                    total + " registro(s) encontrado(s)"
+                );
+            });
+
+            function normalizar(texto) {
+                return texto.toLowerCase()
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "");
+            }
+        });
+    </script>
+
     @await RenderSectionAsync("Scripts", required: false)
+
 </body>
 </html>

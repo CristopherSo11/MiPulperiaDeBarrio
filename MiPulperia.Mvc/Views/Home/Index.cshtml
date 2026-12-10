@@ -1,8 +1,762 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+﻿@model MiPulperia.Mvc.Models.DashboardViewModel
+@{
+    ViewData["Title"] = "Inicio";
+
+    var modulos = new[]
+    {
+        (
+            Nombre: "Sucursales",
+            Controlador: "Sucursales",
+            Icono: "bi-shop",
+            Descripcion: "Administra los establecimientos y monitorea su disponibilidad en tiempo real."
+        ),
+        (
+            Nombre: "Clientes",
+            Controlador: "Clientes",
+            Icono: "bi-people",
+            Descripcion: "Registra clientes y consulta su historial de reservas y compras."
+        ),
+        (
+            Nombre: "Productos",
+            Controlador: "Productos",
+            Icono: "bi-box-seam",
+            Descripcion: "Gestiona el catálogo, los precios y las condiciones de reserva."
+        ),
+        (
+            Nombre: "Inventario",
+            Controlador: "Inventarios",
+            Icono: "bi-boxes",
+            Descripcion: "Consulta las existencias disponibles, reservadas y compradas por sucursal."
+        ),
+        (
+            Nombre: "Ingresos",
+            Controlador: "Ingresos",
+            Icono: "bi-truck",
+            Descripcion: "Registra el ingreso de mercadería y conserva su historial."
+        ),
+        (
+            Nombre: "Reservas",
+            Controlador: "Reservas",
+            Icono: "bi-bag-check",
+            Descripcion: "Gestiona las reservas, compras y vencimientos de productos."
+        )
+    };
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+<section class="dashboard-hero">
+
+    <i class="bi bi-basket2 hero-decoration"></i>
+
+    <span class="hero-label">
+        SISTEMA DE GESTIÓN COMERCIAL
+    </span>
+
+    <h1>Bienvenido a Mi Pulpería de Barrio</h1>
+
+    <p>
+        Administra tus sucursales, productos, inventarios
+        y reservas desde un solo lugar. Una solución
+        diseñada para facilitar la gestión de tu negocio.
+    </p>
+
+    <div class="d-flex flex-wrap gap-2 mt-4">
+
+        <a class="btn btn-light"
+           asp-controller="Reservas"
+           asp-action="Crear">
+
+            <i class="bi bi-plus-circle me-2"></i>
+            Nueva reserva
+
+        </a>
+
+        <a class="btn btn-outline-light"
+           asp-controller="Inventarios"
+           asp-action="Index">
+
+            <i class="bi bi-boxes me-2"></i>
+            Ver inventario
+
+        </a>
+
+    </div>
+
+</section>
+
+<section class="mb-4">
+
+    <h2 class="section-title">
+        Resumen general
+    </h2>
+
+    @if (!Model.DatosDisponibles)
+    {
+        <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            No fue posible consultar las estadísticas.
+            Intente nuevamente más tarde.
+        </div>
+    }
+
+    @{
+        var indicadores = new[]
+        {
+            (
+                Nombre: "Sucursales activas",
+                Valor: (long)Model.TotalSucursales,
+                Icono: "bi-shop",
+                Color: "green"
+            ),
+            (
+                Nombre: "Productos registrados",
+                Valor: (long)Model.TotalProductos,
+                Icono: "bi-box-seam",
+                Color: "blue"
+            ),
+            (
+                Nombre: "Reservas vigentes",
+                Valor: (long)Model.ReservasVigentes,
+                Icono: "bi-bag",
+                Color: "amber"
+            ),
+            (
+                Nombre: "Compras realizadas",
+                Valor: (long)Model.ComprasRealizadas,
+                Icono: "bi-cart-check",
+                Color: "green"
+            ),
+            (
+                Nombre: "Clientes registrados",
+                Valor: (long)Model.TotalClientes,
+                Icono: "bi-people",
+                Color: "purple"
+            ),
+            (
+                Nombre: "Unidades disponibles",
+                Valor: Model.UnidadesDisponibles,
+                Icono: "bi-boxes",
+                Color: "blue"
+            )
+        };
+    }
+
+    <div class="row g-3">
+
+        @foreach (var indicador in indicadores)
+        {
+            <div class="col-12 col-sm-6 col-xl-4 col-xxl-2">
+
+                <div class="stat-card">
+
+                    <div class="stat-icon @indicador.Color">
+                        <i class="bi @indicador.Icono"></i>
+                    </div>
+
+                    <div class="stat-value">
+                        @(Model.DatosDisponibles
+                            ? indicador.Valor.ToString("N0")
+                            : "—")
+                    </div>
+
+                    <div class="stat-label">
+                        @indicador.Nombre
+                    </div>
+
+                </div>
+
+            </div>
+        }
+
+    </div>
+
+</section>
+
+@if (Model.DatosDisponibles)
+{
+    <section class="mb-4">
+        <h2 class="section-title">
+            Estadísticas comerciales
+        </h2>
+        <div class="row g-3">
+            <div class="col-12 col-xl-5">
+                <div class="card dashboard-chart-card">
+                    <div class="card-body">
+                        <div class="chart-heading">
+                            <div class="module-icon mb-0">
+                                <i class="bi bi-pie-chart"></i>
+                            </div>
+                            <div>
+                                <h3>Estado de las reservas</h3>
+                                <p>
+                                    Distribución del historial de reservas
+                                </p>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="graficaReservas"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-xl-7">
+                <div class="card dashboard-chart-card">
+                    <div class="card-body">
+                        <div class="chart-heading">
+                            <div class="module-icon mb-0">
+                                <i class="bi bi-bar-chart"></i>
+                            </div>
+                            <div>
+                                <h3>Inventario por sucursal</h3>
+                                <p>
+                                    Unidades disponibles por establecimiento
+                                </p>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="graficaInventarios"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+}
+
+<section class="card mb-4">
+
+    <div class="card-body">
+
+        <div class="d-flex justify-content-between
+                    align-items-center flex-wrap gap-2 mb-3">
+
+            <h2 class="section-title mb-0">
+                Disponibilidad de sucursales
+            </h2>
+
+            <span class="monitor-label">
+                <i class="bi bi-broadcast me-1"></i>
+
+                <span id="dashboardSignalR">
+                    Conectando...
+                </span>
+            </span>
+
+        </div>
+
+        @if (Model.Sucursales.Count == 0)
+        {
+            <p class="text-muted mb-0">
+                No hay información de sucursales disponible.
+            </p>
+        }
+
+        @foreach (var sucursal in Model.Sucursales)
+        {
+            <div class="branch-status"
+                 id="dashboard-sucursal-@sucursal.IdSucursal"
+                 data-activa="@(sucursal.Activa ? "true" : "false")">
+
+                <div class="branch-info">
+
+                    <div class="branch-icon">
+                        <i class="bi bi-shop"></i>
+                    </div>
+
+                    <div>
+
+                        <strong>@sucursal.Nombre</strong>
+
+                        <small class="text-muted d-block">
+                            @sucursal.Direccion
+                        </small>
+
+                        <small class="branch-message d-none">
+                        </small>
+
+                    </div>
+
+                </div>
+
+                <span class="badge bg-secondary branch-badge">
+                    @(sucursal.Activa
+                        ? "Verificando..."
+                        : "Inactiva")
+                </span>
+
+            </div>
+        }
+
+        <a asp-controller="Sucursales"
+           asp-action="Index"
+           class="module-link d-inline-block mt-3">
+
+            Administrar sucursales
+            <i class="bi bi-arrow-right ms-1"></i>
+
+        </a>
+
+    </div>
+
+</section>
+
+<section class="mb-4">
+
+    <h2 class="section-title">
+        Módulos del sistema
+    </h2>
+
+    <div class="row g-3">
+
+        @foreach (var modulo in modulos)
+        {
+            <div class="col-12 col-md-6 col-xl-4">
+
+                <a class="module-card"
+                   asp-controller="@modulo.Controlador"
+                   asp-action="Index">
+
+                    <div class="module-icon">
+                        <i class="bi @modulo.Icono"></i>
+                    </div>
+
+                    <h3>@modulo.Nombre</h3>
+
+                    <p>@modulo.Descripcion</p>
+
+                    <span class="module-link">
+                        Acceder al módulo
+                        <i class="bi bi-arrow-right ms-1"></i>
+                    </span>
+
+                </a>
+
+            </div>
+        }
+
+    </div>
+
+</section>
+
+<section class="card mt-4">
+
+    <div class="card-body">
+
+        <h2 class="section-title">
+            Tecnología del sistema
+        </h2>
+
+        <div class="row g-4">
+
+            <div class="col-12 col-md-4">
+
+                <div class="d-flex gap-3">
+
+                    <div class="module-icon mb-0">
+                        <i class="bi bi-database"></i>
+                    </div>
+
+                    <div>
+                        <h5>PostgreSQL</h5>
+                        <p class="text-muted small mb-0">
+                            Almacenamiento centralizado
+                            y protección de datos.
+                        </p>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="col-12 col-md-4">
+
+                <div class="d-flex gap-3">
+
+                    <div class="module-icon mb-0">
+                        <i class="bi bi-shield-check"></i>
+                    </div>
+
+                    <div>
+                        <h5>Polly</h5>
+                        <p class="text-muted small mb-0">
+                            Control de fallos mediante
+                            circuitos de protección.
+                        </p>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="col-12 col-md-4">
+
+                <div class="d-flex gap-3">
+
+                    <div class="module-icon mb-0">
+                        <i class="bi bi-broadcast"></i>
+                    </div>
+
+                    <div>
+                        <h5>SignalR</h5>
+                        <p class="text-muted small mb-0">
+                            Notificaciones y estados
+                            actualizados en tiempo real.
+                        </p>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</section>
+
+@section Scripts {
+
+    <script src="~/lib/signalr/signalr.min.js"></script>
+
+    <script>
+
+        $(function () {
+
+            function actualizarSucursal(
+                id, disponible, mensaje) {
+
+                const fila = $("#dashboard-sucursal-" + id);
+
+                if (!fila.length) return;
+
+                if (fila.attr("data-activa") === "false") {
+                    return;
+                }
+
+                const estado = fila.find(".branch-badge");
+                const detalle = fila.find(".branch-message");
+
+                estado.removeClass(
+                    "bg-success bg-secondary bg-danger bg-warning"
+                );
+
+                if (disponible) {
+
+                    estado.addClass("bg-success")
+                        .text("Disponible");
+
+                    fila.removeClass("branch-offline");
+
+                    detalle.addClass("d-none");
+
+                } else {
+
+                    estado.addClass("bg-secondary")
+                        .text("No disponible");
+
+                    fila.addClass("branch-offline");
+
+                    detalle.text(
+                        mensaje ||
+                        "Agency temporarily unavailable. Our system is optimizing connection. Retrying soon."
+                    ).removeClass("d-none");
+                }
+            }
+
+            function marcarSinMonitoreo() {
+
+                $(".branch-status[data-activa='true']")
+                    .each(function () {
+
+                        $(this)
+                            .removeClass("branch-offline");
+
+                        $(this).find(".branch-badge")
+                            .removeClass(
+                                "bg-success bg-danger bg-warning"
+                            )
+                            .addClass("bg-secondary")
+                            .text("Sin monitoreo");
+
+                        $(this).find(".branch-message")
+                            .addClass("d-none");
+                    });
+            }
+
+            const conexion = new signalR.HubConnectionBuilder()
+                .withUrl("/hubs/sucursales")
+                .withAutomaticReconnect()
+                .build();
+
+            conexion.on(
+                "EstadoSucursalActualizado",
+                actualizarSucursal
+            );
+
+            function mostrarEstado(texto, color) {
+
+                $("#dashboardSignalR")
+                    .removeClass(
+                        "text-success text-warning text-danger"
+                    )
+                    .addClass(color)
+                    .text(texto);
+            }
+
+            conexion.onreconnecting(function () {
+
+                mostrarEstado(
+                    "Reconectando...",
+                    "text-warning"
+                );
+
+                marcarSinMonitoreo();
+            });
+
+            conexion.onreconnected(function () {
+
+                mostrarEstado(
+                    "Monitoreo conectado",
+                    "text-success"
+                );
+            });
+
+            conexion.onclose(function () {
+
+                mostrarEstado(
+                    "Desconectado",
+                    "text-danger"
+                );
+
+                marcarSinMonitoreo();
+
+                setTimeout(iniciarConexion, 5000);
+            });
+
+            async function iniciarConexion() {
+
+                try {
+
+                    await conexion.start();
+
+                    mostrarEstado(
+                        "Monitoreo conectado",
+                        "text-success"
+                    );
+
+                } catch (error) {
+
+                    console.error(error);
+
+                    mostrarEstado(
+                        "Error de conexión",
+                        "text-danger"
+                    );
+
+                    marcarSinMonitoreo();
+
+                    setTimeout(iniciarConexion, 5000);
+                }
+            }
+
+            iniciarConexion();
+        });
+
+    </script>
+
+<script src="~/lib/chartjs/chart.umd.js"></script>
+
+@if (Model.DatosDisponibles)
+{
+    <script>
+
+        document.addEventListener("DOMContentLoaded", function () {
+
+            Chart.defaults.font.family =
+                "system-ui, -apple-system, sans-serif";
+
+            Chart.defaults.color = "#65786e";
+
+            const reservas = [
+                @Model.ComprasRealizadas,
+                @Model.ReservasVigentes,
+                @Model.ReservasCanceladas,
+                @Model.ReservasPendientesVencidas
+            ];
+
+            const totalReservas = reservas.reduce(
+                (total, valor) => total + valor, 0
+            );
+
+            const textoCentral = {
+
+                id: "textoCentral",
+
+                afterDraw(chart) {
+
+                    const { ctx, chartArea } = chart;
+
+                    if (!chartArea) return;
+
+                    const x = (chartArea.left + chartArea.right) / 2;
+                    const y = (chartArea.top + chartArea.bottom) / 2;
+
+                    ctx.save();
+
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+
+                    ctx.fillStyle = "#173e30";
+                    ctx.font = "bold 32px system-ui";
+
+                    ctx.fillText(totalReservas, x, y - 10);
+
+                    ctx.fillStyle = "#75847c";
+                    ctx.font = "12px system-ui";
+
+                    ctx.fillText("Reservas totales", x, y + 18);
+
+                    ctx.restore();
+                }
+            };
+
+            new Chart(
+                document.getElementById("graficaReservas"),
+                {
+                    type: "doughnut",
+
+                    data: {
+                        labels: [
+                            "Compradas",
+                            "Vigentes",
+                            "Canceladas",
+                            "Vencidas pendientes"
+                        ],
+
+                        datasets: [{
+                            data: reservas,
+
+                            backgroundColor: [
+                                "#287653",
+                                "#e6b84e",
+                                "#cf6262",
+                                "#94a3b8"
+                            ],
+
+                            borderWidth: 3,
+                            borderColor: "#ffffff",
+                            hoverOffset: 6
+                        }]
+                    },
+
+                    options: {
+
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: "73%",
+
+                        plugins: {
+
+                            legend: {
+                                position: "bottom",
+
+                                labels: {
+                                    usePointStyle: true,
+                                    padding: 18,
+                                    boxWidth: 8
+                                }
+                            }
+                        },
+
+                        animation: {
+                            duration: 900
+                        }
+                    },
+
+                    plugins: [textoCentral]
+                }
+            );
+
+            const sucursales = @Html.Raw(
+                System.Text.Json.JsonSerializer.Serialize(
+                    Model.NombresSucursales
+                )
+            );
+
+            const existencias = @Html.Raw(
+                System.Text.Json.JsonSerializer.Serialize(
+                    Model.ExistenciasPorSucursal
+                )
+            );
+
+            new Chart(
+                document.getElementById("graficaInventarios"),
+                {
+                    type: "bar",
+
+                    data: {
+
+                        labels: sucursales,
+
+                        datasets: [{
+                            label: "Unidades disponibles",
+                            data: existencias,
+
+                            backgroundColor: "#287653",
+                            hoverBackgroundColor: "#173e30",
+
+                            borderRadius: 7,
+                            borderSkipped: false,
+                            maxBarThickness: 65
+                        }]
+                    },
+
+                    options: {
+
+                        responsive: true,
+                        maintainAspectRatio: false,
+
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+
+                        scales: {
+
+                            x: {
+                                grid: {
+                                    display: false
+                                },
+
+                                ticks: {
+                                    maxRotation: 0,
+                                    minRotation: 0
+                                }
+                            },
+
+                            y: {
+                                beginAtZero: true,
+
+                                ticks: {
+                                    precision: 0
+                                },
+
+                                grid: {
+                                    color: "#e7ede9"
+                                }
+                            }
+                        },
+
+                        animation: {
+                            duration: 900
+                        }
+                    }
+                }
+            );
+
+        });
+
+    </script>
+}
+}
+
