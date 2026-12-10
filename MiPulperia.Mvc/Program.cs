@@ -56,29 +56,33 @@ app.MapControllerRoute(
     .WithStaticAssets();
 
 
-app.MapGet("/probar-conexion", async (
-    ConexionPostgres conexion) =>
-{
-    try
-    {
-        bool conectado = await conexion.ProbarConexionAsync();
-
-        return conectado
-            ? Results.Ok("Conexion con PostgreSQL exitosa.")
-            : Results.Problem("PostgreSQL no respondio correctamente.");
-    }
-    catch (Exception)
-    {
-        return Results.Problem(
-            "No se pudo conectar con PostgreSQL. Revisa la configuracion y los registros del servidor.");
-    }
-});
-
 
 app.MapHub<SucursalesHub>("/hubs/sucursales");
 
+// Herramientas de diagnóstico y simulación.
+// Disponibles únicamente en desarrollo.
 if (app.Environment.IsDevelopment())
 {
+    app.MapGet("/probar-conexion", async (
+        ConexionPostgres conexion) =>
+    {
+        try
+        {
+            bool conectado =
+                await conexion.ProbarConexionAsync();
+
+            return conectado
+                ? Results.Ok("Conexion con PostgreSQL exitosa.")
+                : Results.Problem(
+                    "PostgreSQL no respondio correctamente.");
+        }
+        catch (Exception)
+        {
+            return Results.Problem(
+                "No se pudo conectar con PostgreSQL.");
+        }
+    });
+
     app.MapPost("/pruebas/sucursales/{id:int}/fallar",
         (int id, SimulacionSucursalesService simulacion) =>
         {
