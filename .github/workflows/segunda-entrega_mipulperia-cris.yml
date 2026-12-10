@@ -1,7 +1,5 @@
-# Docs for the Azure Web Apps Deploy action: https://github.com/Azure/webapps-deploy
-# More GitHub Actions for Azure: https://github.com/Azure/actions
 
-name: Build and deploy ASP.Net Core app to Azure Web App - mipulperia-cris
+name: CD - Mi Pulperia de Barrio - Azure
 
 on:
   push:
@@ -12,54 +10,59 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+
     permissions:
-      contents: read #This is required for actions/checkout
+      contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Descargar codigo
+        uses: actions/checkout@v4
 
-      - name: Set up .NET Core
+      - name: Configurar .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.x'
+          dotnet-version: '10.0.x'
 
-      - name: Build with dotnet
-        run: dotnet build --configuration Release
+      - name: Restaurar dependencias
+        run: dotnet restore MiPulperiaDeBarrio.slnx
 
-      - name: dotnet publish
-        run: dotnet publish -c Release -o "${{env.DOTNET_ROOT}}/myapp"
+      - name: Compilar solucion
+        run: dotnet build MiPulperiaDeBarrio.slnx --configuration Release --no-restore
 
-      - name: Upload artifact for deployment job
+      - name: Publicar aplicacion MVC
+        run: dotnet publish MiPulperia.Mvc/MiPulperia.Mvc.csproj --configuration Release --no-build --output "${{ env.DOTNET_ROOT }}/myapp"
+
+      - name: Guardar artefacto de publicacion
         uses: actions/upload-artifact@v4
         with:
           name: .net-app
-          path: ${{env.DOTNET_ROOT}}/myapp
+          path: ${{ env.DOTNET_ROOT }}/myapp
 
   deploy:
     runs-on: windows-latest
     needs: build
+
     permissions:
-      id-token: write #This is required for requesting the JWT
-      contents: read #This is required for actions/checkout
+      id-token: write
+      contents: read
 
     steps:
-      - name: Download artifact from build job
+      - name: Descargar artefacto
         uses: actions/download-artifact@v4
         with:
           name: .net-app
-      
-      - name: Login to Azure
+
+      - name: Autenticacion con Azure mediante OIDC
         uses: azure/login@v2
         with:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_4B4744DF0EEF44E0A5963EE194C22C73 }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_03E8CAC831484E348C9165038A3631DB }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_D5A7B2A948FE4C6F804F814E484DA031 }}
 
-      - name: Deploy to Azure Web App
+      - name: Desplegar Mi Pulperia en Azure
         id: deploy-to-webapp
         uses: azure/webapps-deploy@v3
         with:
           app-name: 'mipulperia-cris'
           slot-name: 'Production'
           package: .
-          
