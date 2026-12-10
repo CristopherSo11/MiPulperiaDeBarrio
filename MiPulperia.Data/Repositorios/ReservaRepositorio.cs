@@ -79,198 +79,239 @@ public class ReservaRepositorio
         return reservas;
     }
 
-    public async Task<int> RegistrarAsync(Reserva reserva)
+    
+public async Task<int> RegistrarAsync(Reserva reserva)
+{
+    if (reserva.Cantidad <= 0)
     {
-        if (reserva.Cantidad <= 0)
+        throw new ArgumentException(
+            "La cantidad debe ser mayor que cero.");
+    }
+    await using var conexion =
+        _conexion.CrearConexion();
+    await conexion.OpenAsync();
+    await using var transaccion =
+        await conexion.BeginTransactionAsync(
+            IsolationLevel.ReadCommitted);
+    try
+    {
+        // Bloquear el producto para controlar reservas
+        // simultaneas entre diferentes sucursales.
+        const string sqlBloqueoProducto = """
+            SELECT p.id_producto
+            FROM user_12.mp_productos p
+            INNER JOIN user_12.mp_inventarios inv
+                ON inv.id_producto = p.id_producto
+            WHERE inv.id_inventario = @id
+            FOR UPDATE OF p;
+            """;
+        await using var bloqueoProducto =
+            new NpgsqlCommand(
+                sqlBloqueoProducto,
+                conexion,
+                transaccion);
+        bloqueoProducto.Parameters.AddWithValue(
+            "id", reserva.IdInventario);
+        var resultadoProducto =
+            await bloqueoProducto.ExecuteScalarAsync();
+        if (resultadoProducto == null)
         {
             throw new ArgumentException(
-                "La cantidad debe ser mayor que cero.");
+                "El inventario seleccionado no existe.");
         }
-
-        await using var conexion =
-            _conexion.CrearConexion();
-
-        await conexion.OpenAsync();
-
-        await using var transaccion =
-            await conexion.BeginTransactionAsync(
-                IsolationLevel.ReadCommitted);
-
-        try
+        int idProducto =
+            Convert.ToInt32(resultadoProducto);
+        // Bloquear el inventario seleccionado.
+        const string sqlBloqueo = """
+            SELECT id_inventario
+            FROM user_12.mp_inventarios
+            WHERE id_inventario = @id
+            FOR UPDATE;
+            """;
+        await using var bloqueo =
+            new NpgsqlCommand(
+                sqlBloqueo, conexion, transaccion);
+        bloqueo.Parameters.AddWithValue(
+            "id", reserva.IdInventario);
+        if (await bloqueo.ExecuteScalarAsync() == null)
         {
-            // Bloquear el inventario durante la reserva.
-            const string sqlBloqueo = """
-                SELECT id_inventario
-                FROM user_12.mp_inventarios
-                WHERE id_inventario = @id
-                FOR UPDATE;
-                """;
-
-            await using var bloqueo =
-                new NpgsqlCommand(
-                    sqlBloqueo, conexion, transaccion);
-
-            bloqueo.Parameters.AddWithValue(
+            throw new ArgumentException(
+                "El inventario seleccionado no existe.");
+        }
+        // Consultar condiciones del producto.
+        const string sqlProducto = """
+            SELECT p.precio,
+                   p.maximo_reserva,
+                   p.horas_reserva,
+                   e.disponible,
+                   s.activa,
+                   p.existencia_minima
+            FROM user_12.mp_inventarios inv
+            INNER JOIN user_12.mp_productos p
+                ON p.id_producto = inv.id_producto
+            INNER JOIN user_12.mp_sucursales s
+                ON s.id_sucursal = inv.id_sucursal
+            INNER JOIN user_12.mp_vw_existencias e
+                ON e.id_inventario = inv.id_inventario
+            WHERE inv.id_inventario = @id;
+            """;
+        decimal precio;
+        int maximoReserva;
+        int horasReserva;
+        long disponible;
+        bool sucursalActiva;
+        int existenciaMinima;
+        await using (var comando =
+            new NpgsqlCommand(
+                sqlProducto, conexion, transaccion))
+        {
+            comando.Parameters.AddWithValue(
                 "id", reserva.IdInventario);
-
-            var inventario =
-                await bloqueo.ExecuteScalarAsync();
-
-            if (inventario == null)
+            await using var lector =
+                await comando.ExecuteReaderAsync();
+            if (!await lector.ReadAsync())
             {
                 throw new ArgumentException(
-                    "El inventario seleccionado no existe.");
+                    "No se encontraron existencias.");
             }
-
-            // Consultar las condiciones del producto.
-            const string sqlProducto = """
-                SELECT p.precio,
-                       p.maximo_reserva,
-                       p.horas_reserva,
-                       e.disponible,
-                       s.activa
-                FROM user_12.mp_inventarios inv
-                INNER JOIN user_12.mp_productos p
-                    ON p.id_producto = inv.id_producto
-                INNER JOIN user_12.mp_sucursales s
-                    ON s.id_sucursal = inv.id_sucursal
-                INNER JOIN user_12.mp_vw_existencias e
-                    ON e.id_inventario = inv.id_inventario
-                WHERE inv.id_inventario = @id;
-                """;
-
-            decimal precio;
-            int maximoReserva;
-            int horasReserva;
-            long disponible;
-            bool sucursalActiva;
-
-            await using (var comando =
-                new NpgsqlCommand(
-                    sqlProducto, conexion, transaccion))
-            {
-                comando.Parameters.AddWithValue(
-                    "id", reserva.IdInventario);
-
-                await using var lector =
-                    await comando.ExecuteReaderAsync();
-
-                if (!await lector.ReadAsync())
-                {
-                    throw new ArgumentException(
-                        "No se encontraron existencias.");
-                }
-
-                precio = lector.GetDecimal(0);
-                maximoReserva = lector.GetInt32(1);
-                horasReserva = lector.GetInt32(2);
-                disponible = lector.GetInt64(3);
-                sucursalActiva = lector.GetBoolean(4);
-            }
-
-            if (!sucursalActiva)
-            {
-                throw new ArgumentException(
-                    "La sucursal no se encuentra activa.");
-            }
-
-            if (reserva.Cantidad > maximoReserva)
-            {
-                throw new ArgumentException(
-                    $"El máximo permitido es de " +
-                    $"{maximoReserva} unidades por reserva.");
-            }
-
-            if (reserva.Cantidad > disponible)
-            {
-                throw new ArgumentException(
-                    $"Existencias insuficientes. " +
-                    $"Disponibles: {disponible} unidades.");
-            }
-
-            // Verificar que el cliente exista.
-            const string sqlCliente = """
-                SELECT EXISTS (
-                    SELECT 1
-                    FROM user_12.mp_clientes
-                    WHERE id_cliente = @id
-                );
-                """;
-
-            await using var cliente =
-                new NpgsqlCommand(
-                    sqlCliente, conexion, transaccion);
-
-            cliente.Parameters.AddWithValue(
-                "id", reserva.IdCliente);
-
-            bool existeCliente =
-                (bool)(await cliente.ExecuteScalarAsync()
-                    ?? false);
-
-            if (!existeCliente)
-            {
-                throw new ArgumentException(
-                    "El cliente seleccionado no existe.");
-            }
-
-            // Registrar la reserva.
-            const string sqlInsertar = """
-                INSERT INTO user_12.mp_reservas
-                (
-                    id_inventario,
-                    id_cliente,
-                    cantidad,
-                    precio_unitario,
-                    fecha_reserva,
-                    fecha_vencimiento,
-                    estado
-                )
-                VALUES
-                (
-                    @id_inventario,
-                    @id_cliente,
-                    @cantidad,
-                    @precio,
-                    NOW(),
-                    NOW() + (@horas * INTERVAL '1 hour'),
-                    'RESERVADO'
-                )
-                RETURNING id_reserva;
-                """;
-
-            await using var insertar =
-                new NpgsqlCommand(
-                    sqlInsertar, conexion, transaccion);
-
-            insertar.Parameters.AddWithValue(
-                "id_inventario", reserva.IdInventario);
-
-            insertar.Parameters.AddWithValue(
-                "id_cliente", reserva.IdCliente);
-
-            insertar.Parameters.AddWithValue(
-                "cantidad", reserva.Cantidad);
-
-            insertar.Parameters.AddWithValue(
-                "precio", precio);
-
-            insertar.Parameters.AddWithValue(
-                "horas", horasReserva);
-
-            var resultado =
-                await insertar.ExecuteScalarAsync();
-
-            await transaccion.CommitAsync();
-
-            return Convert.ToInt32(resultado);
+            precio = lector.GetDecimal(0);
+            maximoReserva = lector.GetInt32(1);
+            horasReserva = lector.GetInt32(2);
+            disponible = lector.GetInt64(3);
+            sucursalActiva = lector.GetBoolean(4);
+            existenciaMinima = lector.GetInt32(5);
         }
-        catch
+        if (!sucursalActiva)
         {
-            await transaccion.RollbackAsync();
-            throw;
+            throw new ArgumentException(
+                "La sucursal no se encuentra activa.");
         }
+        if (reserva.Cantidad > maximoReserva)
+        {
+            throw new ArgumentException(
+                $"El máximo permitido es de " +
+                $"{maximoReserva} unidades por cliente.");
+        }
+        // Verificar que el cliente exista.
+        const string sqlCliente = """
+            SELECT EXISTS (
+                SELECT 1
+                FROM user_12.mp_clientes
+                WHERE id_cliente = @id
+            );
+            """;
+        await using var cliente =
+            new NpgsqlCommand(
+                sqlCliente, conexion, transaccion);
+        cliente.Parameters.AddWithValue(
+            "id", reserva.IdCliente);
+        bool existeCliente =
+            (bool)(await cliente.ExecuteScalarAsync()
+                ?? false);
+        if (!existeCliente)
+        {
+            throw new ArgumentException(
+                "El cliente seleccionado no existe.");
+        }
+        // Consultar reservas vigentes del mismo
+        // cliente y producto en todas las sucursales.
+        const string sqlAcumulado = """
+            SELECT COALESCE(SUM(r.cantidad), 0)
+            FROM user_12.mp_reservas r
+            INNER JOIN user_12.mp_inventarios inv
+                ON inv.id_inventario = r.id_inventario
+            WHERE r.id_cliente = @cliente
+              AND inv.id_producto = @producto
+              AND r.estado = 'RESERVADO'
+              AND r.fecha_vencimiento > clock_timestamp();
+            """;
+        await using var acumulado =
+            new NpgsqlCommand(
+                sqlAcumulado, conexion, transaccion);
+        acumulado.Parameters.AddWithValue(
+            "cliente", reserva.IdCliente);
+        acumulado.Parameters.AddWithValue(
+            "producto", idProducto);
+        long cantidadReservada =
+            Convert.ToInt64(
+                await acumulado.ExecuteScalarAsync());
+        if (cantidadReservada + reserva.Cantidad
+            > maximoReserva)
+        {
+            throw new ArgumentException(
+                $"El cliente ya tiene {cantidadReservada} " +
+                $"unidades reservadas de este producto. " +
+                $"El máximo permitido es de " +
+                $"{maximoReserva} unidades.");
+        }
+        // Validar existencias disponibles.
+        if (reserva.Cantidad > disponible)
+        {
+            throw new ArgumentException(
+                $"Existencias insuficientes. " +
+                $"Disponibles: {disponible} unidades.");
+        }
+        // Proteger la existencia minima.
+        long cantidadPermitida =
+            Math.Max(0L, disponible - existenciaMinima);
+        if (reserva.Cantidad > cantidadPermitida)
+        {
+            throw new ArgumentException(
+                $"No se puede realizar la reserva porque " +
+                $"debe mantenerse una existencia mínima " +
+                $"de {existenciaMinima} unidades. " +
+                $"Cantidad reservable: {cantidadPermitida}.");
+        }
+        // Registrar la reserva.
+        const string sqlInsertar = """
+            INSERT INTO user_12.mp_reservas
+            (
+                id_inventario,
+                id_cliente,
+                cantidad,
+                precio_unitario,
+                fecha_reserva,
+                fecha_vencimiento,
+                estado
+            )
+            VALUES
+            (
+                @id_inventario,
+                @id_cliente,
+                @cantidad,
+                @precio,
+                statement_timestamp(),
+                statement_timestamp()
+                    + (@horas * INTERVAL '1 hour'),
+                'RESERVADO'
+            )
+            RETURNING id_reserva;
+            """;
+        await using var insertar =
+            new NpgsqlCommand(
+                sqlInsertar, conexion, transaccion);
+        insertar.Parameters.AddWithValue(
+            "id_inventario", reserva.IdInventario);
+        insertar.Parameters.AddWithValue(
+            "id_cliente", reserva.IdCliente);
+        insertar.Parameters.AddWithValue(
+            "cantidad", reserva.Cantidad);
+        insertar.Parameters.AddWithValue(
+            "precio", precio);
+        insertar.Parameters.AddWithValue(
+            "horas", horasReserva);
+        var resultado =
+            await insertar.ExecuteScalarAsync();
+        await transaccion.CommitAsync();
+        return Convert.ToInt32(resultado);
     }
+    catch
+    {
+        await transaccion.RollbackAsync();
+        throw;
+    }
+}
+
     public async Task ComprarAsync(int idReserva)
 {
     await using var conexion =
